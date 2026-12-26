@@ -1,11 +1,11 @@
 class_name Rock
 extends Thing
-## Obstaculo que se acerca al paso del vuelo: roca (las pequeñas se rompen a tiros) o cristal (solo con misil o embestida).
+## Obstaculo quieto en el espacio, girando sobre si mismo: roca (las pequeñas se rompen a tiros) o cristal (solo con misil o embestida).
 
 var crystal := false
 var spin := Vector3.ZERO
 var size := 3.0
-var push := Vector3.ZERO # velocidad propia, ademas de la del vuelo
+var thrown := 0.0 # segundos que le quedan si la ha lanzado un jefe; 0 es una roca quieta
 
 
 func setup(f: Field, at: Vector3, s: float, is_crystal: bool) -> void:
@@ -26,18 +26,20 @@ func setup(f: Field, at: Vector3, s: float, is_crystal: bool) -> void:
 
 func tick(delta: float) -> void:
 	fade_flash(delta)
-	position.z += field.speed * delta
-	position += push * delta
+	position += vel * delta
 	visual.scale = visual.scale.move_toward(Vector3.ONE, delta * 2.5)
 	visual.rotate_x(spin.x * delta)
 	visual.rotate_y(spin.y * delta)
-	if position.z > 16:
+	if thrown > 0:
+		thrown -= delta
+		gone = thrown <= 0
+	elif position.distance_squared_to(field.player.position) > Field.FORGET * Field.FORGET:
 		gone = true
 
 
 func hurt(amount: float, source: String) -> bool:
 	if crystal and source == "disparo": # rebota: asi se aprende que hace falta otra cosa
-		Fx.sparks(global_position + Vector3(0, 0, radius), Color("ff9af0"), 3)
+		Fx.sparks(global_position + (field.player.position - position).normalized() * radius, Color("ff9af0"), 3)
 		return false
 	return super(amount, source)
 

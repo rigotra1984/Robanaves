@@ -3,9 +3,11 @@ extends Node3D
 ## Disparos de los dos bandos. Los del enemigo tienen un color reservado y se dibujan por encima de los efectos.
 
 const ENEMY_COLOR := Color("ff2f8f")
-const ENEMY_SPEED := 29.0
+const ENEMY_SPEED := 40.0 # respecto al jugador: tambien le alcanzan por la espalda
 const PLAYER_SPEED := 150.0
+const RANGE := 72.0 # mas lejos no se llega: las naves se tienen que ver antes de caer
 const ASSIST := 1.4 # cuanto se perdona al apuntar, en unidades alrededor del blanco
+const LEAD_ANGLE := 0.1 # a menos de este angulo de la mira, el disparo sale hacia donde estara el blanco
 
 var field: Field
 
@@ -57,19 +59,35 @@ func _drop(mine: bool, list: Array[Dictionary], i: int) -> void:
 
 
 func _place(s: Dictionary) -> void:
-	var y: Vector3 = s.vel.normalized()
-	var x := y.cross(Vector3.UP).normalized()
-	s.node.transform = Transform3D(Basis(x, y, x.cross(y)), s.pos)
+	s.node.transform = Transform3D(s.look, s.pos)
 
 
 func player_fire(from: Vector3, toward: Vector3, damage: float) -> void:
-	var s := {node = _take(true), pos = from, vel = (toward - from).normalized() * PLAYER_SPEED, damage = damage, life = 0.75}
+	var dir := _lead(from, (toward - from).normalized())
+	var s := {node = _take(true), pos = from, vel = dir * PLAYER_SPEED + field.player.velocity, look = Fx.along(dir), damage = damage, life = RANGE / PLAYER_SPEED}
 	_mine.append(s)
 	_place(s)
 
 
+# Todos se mueven: quien pone la mira encima de una nave espera darle, sin calcular la ventaja.
+func _lead(from: Vector3, dir: Vector3) -> Vector3:
+	var best := LEAD_ANGLE
+	var found := dir
+	for t in field.things:
+		if not t.is_enemy or t.gone:
+			continue
+		var to := t.position - from
+		var a := dir.angle_to(to)
+		if a < best and to.length() < RANGE:
+			best = a
+			found = (to + (t.vel - field.player.velocity) * to.length() / PLAYER_SPEED).normalized()
+	return found
+
+
+## Sale hacia `toward` contando con el vuelo del jugador: si no gira, le da.
 func enemy_fire(from: Vector3, toward: Vector3, haste := 1.0) -> void:
-	var s := {node = _take(false), pos = from, vel = (toward - from).normalized() * ENEMY_SPEED * haste, life = 4.0}
+	var dir := (toward - from).normalized()
+	var s := {node = _take(false), pos = from, vel = dir * ENEMY_SPEED * haste + field.player.velocity, look = Fx.along(dir), life = 4.0}
 	_theirs.append(s)
 	_place(s)
 	Sfx.play("disparo_enemigo", -14)
@@ -95,13 +113,15 @@ func clear_enemy_near(at: Vector3, r: float) -> void:
 			_drop(false, _theirs, i)
 
 
-## Los disparos que llegaran al jugador en menos de `seconds`. Lo usa el piloto automatico.
+## Por donde pasaran, vistos desde la nave, los disparos que lleguen en menos de `seconds`. Lo usa el piloto automatico.
 func incoming(seconds: float) -> Array[Vector3]:
 	var found: Array[Vector3] = []
 	for s in _theirs:
-		var t: float = -s.pos.z / maxf(s.vel.z, 0.1)
+		var v: Vector3 = s.vel - field.player.velocity
+		var d: Vector3 = s.pos - field.player.position
+		var t := -d.dot(v) / maxf(v.length_squared(), 0.1)
 		if t > 0 and t < seconds:
-			found.append(s.pos + s.vel * t)
+			found.append(field.player.basis.inverse() * (d + v * t))
 	return found
 
 
@@ -127,7 +147,7 @@ func tick(delta: float) -> void:
 		var s := _theirs[i]
 		s.pos += s.vel * delta
 		s.life -= delta
-		if p.alive() and absf(s.pos.z) < 1.4 and Vector2(s.pos.x - p.position.x, s.pos.y - p.position.y).length() < Player.HIT_RADIUS + 0.35:
+		if p.alive() and s.pos.distance_to(p.position) < Player.HIT_RADIUS + 0.45:
 			if p.rolling():
 				Fx.sparks(s.pos, Color.WHITE, 8)
 				Sfx.play("golpe", -10, 1.5)
@@ -135,7 +155,7 @@ func tick(delta: float) -> void:
 			else:
 				p.hit(s.pos)
 			_drop(false, _theirs, i)
-		elif s.life <= 0 or (s.pos.z > 14 and s.vel.z > 0):
+		elif s.life <= 0:
 			_drop(false, _theirs, i)
 		else:
 			_place(s)

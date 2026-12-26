@@ -30,6 +30,16 @@ Lo que sustituye en las tablas del plan:
 
 Las frases son propuestas; en la demo no hay historia.
 
+**26 de diciembre de 2026, vuelo libre**
+
+Sustituye al vuelo guiado del plan y a lo de «llega por detrás» de la primera lista.
+
+- La nave avanza siempre y gira en todos los sentidos, 360 grados, sin límites en la pantalla.
+- Las rocas están quietas; es el jugador quien se mueve entre ellas.
+- Las oleadas vienen de frente, pasan de largo y dan la vuelta para perseguir. Si el jugador no se gira, lo adelantan y vuelven a venir de frente.
+- Fuera los planetas: solo se ven rocas y naves sobre el cielo.
+- Flechas en el borde señalan las naves que no se ven; celestes si se pueden robar.
+
 **26 de diciembre de 2026, PS4**
 
 - No se venderá en PlayStation. El `.pkg` es solo para la consola del usuario, con GoldHEN.

@@ -12,7 +12,7 @@ $G --path . --editor   # editar
 
 | Acción | PlayStation | Xbox | Teclado y ratón |
 |---|---|---|---|
-| Mover y apuntar | Palanca izquierda | Palanca izquierda | WASD o flechas |
+| Girar en cualquier dirección y apuntar | Palanca izquierda | Palanca izquierda | WASD o flechas |
 | Disparar | R2 | RT | Clic izquierdo o J |
 | Gancho: mantener para apuntar, soltar para lanzar | L2 | LT | Clic derecho o K |
 | Poder de la nave | Cuadrado | X | E o L |
@@ -25,7 +25,7 @@ $G --path . --editor   # editar
 | Verde | Ácido que salta entre enemigos |
 | Roja | Embestida que rompe rocas y cristales |
 
-Una nave robada pierde energía con el tiempo y con cada poder. Robar otra te da una entera. La flota te persigue para llevarte de vuelta: llega por detrás en 17 oleadas, de nave en nave. Las que se pueden robar llevan esquinas celestes. Las cazadoras se pegan a tu espalda con un rayo que te captura si se llena el círculo: esquívalas.
+Una nave robada pierde energía con el tiempo y con cada poder. Robar otra te da una entera. La flota te persigue para llevarte de vuelta: viene de frente en 17 oleadas, de nave en nave, pasa de largo y da la vuelta para ponerse detrás. Una flecha en el borde dice hacia dónde girar para ver cada nave. Las que se pueden robar llevan esquinas celestes. Las cazadoras se pegan a tu espalda con un rayo que te captura si se llena el círculo: esquívalas.
 
 | Jefe | Ataques |
 |---|---|

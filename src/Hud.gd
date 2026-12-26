@@ -6,6 +6,7 @@ enum Page { TITLE, PLAY, PAUSE, RESULTS }
 
 const CYAN := Color("39e6ff")
 const YELLOW := Color("ffd23b")
+const ORANGE := Color("ff9a3c")
 const INK := Color("1a0f33")
 
 var game: Game
@@ -101,6 +102,7 @@ func _draw_play() -> void:
 		_draw_marks()
 		_draw_reticle()
 		_draw_lock()
+		_draw_threats()
 		_draw_chase()
 	_draw_boss()
 	_draw_ship_panel()
@@ -134,6 +136,28 @@ func _draw_marks() -> void:
 			var pts := PackedVector2Array([corner - Vector2(c.x * r * 0.4, 0), corner, corner - Vector2(0, c.y * r * 0.4)])
 			draw_polyline(pts, INK, 9, true)
 			draw_polyline(pts, CYAN, 5, true)
+
+
+# Flecha en el borde hacia cada nave que no se ve: hacia ahi hay que girar. Celeste si se puede robar.
+func _draw_threats() -> void:
+	var cam := game.camera
+	for t in game.field.things:
+		if not t.is_enemy or t.gone or t is Enemy and t.hunting:
+			continue
+		var at := cam.to_local(t.position)
+		if at.length() > 170 or at.z < 0 and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(t.position)):
+			continue
+		var dir := Vector2(at.x, -at.y)
+		dir = dir.normalized() if dir.length() > 0.5 else Vector2.DOWN
+		var near := clampf(1.2 - at.length() / 130, 0.45, 1.0)
+		var tip := size / 2 + dir * Vector2(size.x * 0.4, size.y * 0.36)
+		var long := 44 * near * (2.4 if t is Boss else 1.0) * (1.35 if t.charging() else 1.0)
+		var side := dir.orthogonal() * long * 0.62
+		var color := CYAN if t.stealable else (YELLOW if t.charging() else ORANGE)
+		var pts := PackedVector2Array([tip + dir * long, tip + side, tip + dir * long * 0.3, tip - side])
+		draw_colored_polygon(pts, color)
+		pts.append(pts[0])
+		draw_polyline(pts, INK, 5, true)
 
 
 # Las cazadoras van detras de la camara o casi: el aviso se dibuja en el borde, con lo que hay que pulsar.

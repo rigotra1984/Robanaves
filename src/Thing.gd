@@ -9,6 +9,7 @@ var points := 0
 var stealable := false
 var is_enemy := false
 var gone := false
+var vel := Vector3.ZERO # hacia donde va: sirve para apuntar por delante
 var solid := true # se puede chocar con ella
 var visual: Node3D
 

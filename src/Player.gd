@@ -1,14 +1,17 @@
 class_name Player
 extends Node3D
-## La nave que se pilota: moverse, disparar, esquivar, usar el poder y saltar a otra nave.
+## La nave que se pilota: volar hacia donde mira y girar en todos los sentidos, disparar, esquivar, usar el poder y saltar a otra nave.
 
 signal died
 signal ship_changed
 
-const BOUNDS := Vector2(11.5, 6.4)
-const SPEED := Vector2(23, 17)
+const CRUISE := 30.0
+const RAM_BOOST := 2.1
+const TURN := Vector2(1.75, 1.6) # radianes por segundo: media vuelta en menos de dos segundos
+const DODGE_PUSH := 46.0
+const JUMP_SIDE := Vector2(12, 8) # lo que se aparta la nave, como mucho, al saltar a otra
 const HIT_RADIUS := 1.15
-const RETICLE_Z := -46.0
+const RETICLE := 46.0
 const DODGE_TIME := 0.42
 const DODGE_WAIT := 0.75
 const RAM_TIME := 1.15
@@ -23,11 +26,14 @@ var kind := Ships.Kind.CARGO
 var armor := 4
 var energy := 0.0
 var visual: Node3D
-var reticle := Vector3(0, 0, RETICLE_Z) # a donde se apunta
+var reticle := Vector3(0, 0, -RETICLE) # a donde se apunta
+var velocity := Vector3.ZERO # la del vuelo, sin esquivas ni empujones
 var capture := 0.0 # de 0 a 1: con 1 se lo llevan
 
-var _vel := Vector2.ZERO
+var _speed := CRUISE
+var _turn := Vector2.ZERO # giro, de -1 a 1 en cada eje
 var _aim := Vector2.ZERO
+var _slide := Vector3.ZERO # esquivas y empujones, que se frenan solos
 var _cool := 0.0
 var _side := 1.0
 var _safe := 0.0
@@ -38,10 +44,10 @@ var _ram := 0.0
 var _ram_smoke := 0.0
 var _dead := false
 var _jump := -1.0 # tiempo del salto, o -1
-var _jump_from := Vector3.ZERO
-var _jump_to := Vector3.ZERO
+var _jump_to := Vector3.ZERO # como _ship_from, visto desde la nave al empezar el salto
+var _jump_done := 0.0
 var _ship_from := Vector3.ZERO
-var _yaw_from := 0.0
+var _look_from := Quaternion.IDENTITY
 var _scale_to := 1.0
 var _teo: Node3D
 var _flames: Array[MeshInstance3D] = []
@@ -79,8 +85,12 @@ func reset() -> void:
 	_ram = 0
 	_dodge = 0
 	_safe = 1.5
-	_vel = Vector2.ZERO
-	position = Vector3.ZERO
+	_speed = CRUISE
+	_turn = Vector2.ZERO
+	_aim = Vector2.ZERO
+	_slide = Vector3.ZERO
+	transform = Transform3D.IDENTITY
+	velocity = Vector3.FORWARD * CRUISE
 	_teo.visible = false
 	_equip(Ships.Kind.CARGO)
 
@@ -145,11 +155,22 @@ func low_energy() -> bool:
 
 ## Punto del que sale el gancho.
 func muzzle() -> Vector3:
-	return position + Vector3(0, -0.2, -2.2)
+	return world(Vector3(0, -0.2, -2.2))
+
+
+## Un punto del espacio visto desde la nave: -z es delante, x derecha, y arriba.
+func local(at: Vector3) -> Vector3:
+	return (at - position) * basis
+
+
+## Al reves que local.
+func world(at: Vector3) -> Vector3:
+	return position + basis * at
 
 
 func tick(delta: float, pilot: Pilot) -> void:
 	if _dead:
+		velocity = Vector3.ZERO
 		return
 	_time += delta
 	if not _pulled:
@@ -172,16 +193,29 @@ func _move(delta: float, pilot: Pilot) -> void:
 		_dodge = DODGE_TIME
 		_dodge_wait = DODGE_WAIT
 		_dodge_dir = signf(stick.x) if absf(stick.x) > 0.1 else [-1.0, 1.0].pick_random()
-		_vel = (stick.normalized() if stick.length() > 0.2 else Vector2(_dodge_dir, 0)) * SPEED.x * 2.0
+		var to := stick.normalized() if stick.length() > 0.2 else Vector2(_dodge_dir, 0)
+		_slide = basis * Vector3(to.x, to.y, 0) * DODGE_PUSH
 		Sfx.play("esquiva", -10)
 		Gamepad.rumble(0.25, 0.1, 0.12)
 	_dodge = maxf(_dodge - delta, 0)
-	_vel = _vel.lerp(stick * SPEED, 1 - exp(-(5.0 if _dodge > 0 else 11.0) * delta))
-	position.x = clampf(position.x + _vel.x * delta, -BOUNDS.x, BOUNDS.x)
-	position.y = clampf(position.y + _vel.y * delta, -BOUNDS.y, BOUNDS.y)
-	position.z = lerpf(position.z, 0.0, 1 - exp(-8 * delta))
+	# Se gira sobre los ejes de la propia nave: no hay arriba ni abajo, asi que se puede dar la vuelta entera.
+	_turn = _turn.lerp(stick, 1 - exp(-7 * delta))
+	basis = (basis * Basis(Vector3.UP, -_turn.x * TURN.x * delta) * Basis(Vector3.RIGHT, _turn.y * TURN.y * delta)).orthonormalized()
 	_aim = _aim.lerp(stick, 1 - exp(-9 * delta))
-	reticle = Vector3(position.x * 1.25 + _aim.x * 12, position.y * 1.25 + _aim.y * 8, RETICLE_Z)
+	_fly(delta)
+
+
+func _fly(delta: float) -> void:
+	_speed = lerpf(_speed, CRUISE * (RAM_BOOST if _ram > 0 else 1.0), 1 - exp(-6 * delta))
+	velocity = -basis.z * _speed
+	_slide *= exp(-5 * delta)
+	position += (velocity + _slide) * delta
+	reticle = world(Vector3(_aim.x * 9, _aim.y * 6, -RETICLE))
+
+
+## Ha chocado con algo que esta en `from`: sale despedida hacia el otro lado, para no quedarse dentro.
+func bump(from: Vector3) -> void:
+	_slide = (position - from).normalized() * 40
 
 
 func _weapons(delta: float, pilot: Pilot) -> void:
@@ -206,7 +240,7 @@ func _weapons(delta: float, pilot: Pilot) -> void:
 		var worn := kind != Ships.Kind.CARGO and energy <= 0 # una nave gastada dispara a medias
 		_cool = 0.26 if worn else 0.13
 		_side = -_side
-		field.shots.player_fire(position + Vector3(_side * 1.5, -0.1, -1.6), reticle, data().damage)
+		field.shots.player_fire(world(Vector3(_side * 1.5, -0.1, -1.6)), reticle, data().damage)
 		Sfx.play("disparo", -17)
 		Gamepad.rumble(0.15, 0, 0.05)
 	if pilot.power and _ram <= 0:
@@ -233,7 +267,7 @@ func _mega() -> void:
 		return
 	_cool = 0.1
 	for i in range(-2, 3):
-		field.shots.player_fire(position + Vector3(i * 1.1, 0, -2.5), reticle + Vector3(i * 7, sin(_time * 7 + i) * 6, 0), data().damage)
+		field.shots.player_fire(world(Vector3(i * 1.1, 0, -2.5)), reticle + basis * Vector3(i * 7, sin(_time * 7 + i) * 6, 0), data().damage)
 	Sfx.play("disparo", -9, 0.6)
 	Gamepad.rumble(0.4, 0.4, 0.1)
 
@@ -250,19 +284,19 @@ func _leave_boss() -> void:
 	_equip(_spare_kind)
 	_safe = 1.5
 	Sfx.play("salto", -4)
-	Fx.ring(position, 5, data().color, 0.4)
+	Fx.ring(position, 5, data().color, 0.4, true)
 	game.say("¡A volar!", Color("ffd23b"))
 
 
 # Embestida: la nave se envuelve en fuego y atraviesa lo que haya delante.
 func _burn(delta: float) -> void:
-	position.z = lerpf(position.z, -7.0, 1 - exp(-10 * delta))
 	_ram_smoke -= delta
 	if _ram_smoke <= 0:
 		_ram_smoke = 0.035
-		Fx.puff(position + Vector3(randf_range(-1.6, 1.6), randf_range(-1.2, 1.2), randf_range(-1, 2)), Fx.FIRE.pick_random(), randf_range(1.6, 2.6))
+		Fx.puff(world(Vector3(randf_range(-1.6, 1.6), randf_range(-1.2, 1.2), randf_range(-1, 2))), Fx.FIRE.pick_random(), randf_range(1.6, 2.6))
 	for t in field.things.duplicate():
-		if not t.gone and t.position.z > (-55 if t is Boss else -20) and t.position.z < 3 and Vector2(t.position.x - position.x, t.position.y - position.y).length() < t.radius + 2.8:
+		var at := local(t.position)
+		if not t.gone and at.z > (-60 if t is Boss else -20) and at.z < 3 and Vector2(at.x, at.y).length() < t.radius + 2.8:
 			t.hurt(50, "embestida")
 			Fx.shake(0.3)
 			Gamepad.rumble(0.5, 1, 0.2)
@@ -352,13 +386,14 @@ func on_deflect() -> void:
 ## El gancho ha agarrado `e`: Teo salta a ella y la nave vieja sale como misil.
 func steal(e: Enemy) -> void:
 	_jump = 0.0
-	_jump_from = position
-	_jump_to = Vector3(clampf(e.position.x, -BOUNDS.x, BOUNDS.x), clampf(e.position.y, -BOUNDS.y, BOUNDS.y), 0)
-	_ship_from = e.position
+	_jump_done = 0
+	_ship_from = local(e.position)
+	_jump_to = Vector3(clampf(_ship_from.x, -JUMP_SIDE.x, JUMP_SIDE.x), clampf(_ship_from.y, -JUMP_SIDE.y, JUMP_SIDE.y), 0)
 	_dodge = 0
 	_ram = 0
-	_vel = Vector2.ZERO
+	_turn = Vector2.ZERO
 	_aim = Vector2.ZERO
+	_slide = Vector3.ZERO
 
 	capture = 0
 	var next: Ships.Kind = Enemy.DATA[e.kind].ship
@@ -378,11 +413,11 @@ func steal(e: Enemy) -> void:
 	Models.overlay(e.visual, null)
 	visual = e.visual # la enemiga es algo mayor que la que se pilota, para no tapar la vista
 	_scale_to = Ships.DATA[next].size / Enemy.DATA[e.kind].size
-	_yaw_from = visual.rotation.y
+	_look_from = Quaternion((basis.inverse() * visual.global_basis).orthonormalized())
 	e.remove_child(visual)
 	add_child(visual)
 	_equip(next)
-	Fx.ring(_ship_from, 5.0, data().color, 0.4)
+	Fx.ring(e.position, 5.0, data().color, 0.4)
 	_teo.visible = true
 
 
@@ -390,16 +425,17 @@ func _tick_jump(delta: float) -> void:
 	_jump += delta
 	var t := clampf(_jump / JUMP_TIME, 0, 1)
 	var smooth := t * t * (3 - 2 * t)
-	# La posicion logica (la que sigue la camara) solo se mueve de lado: la camara no hace el viaje de ida.
-	position = _jump_from.lerp(_jump_to, smooth)
+	# La nave sigue volando recta y se aparta un poco hacia el lado de la robada, que viene a su encuentro.
+	position += basis * _jump_to * (smooth - _jump_done)
+	_jump_done = smooth
+	_fly(delta)
 	var ship := _ship_from.lerp(_jump_to, ease(t, -2.2))
-	visual.global_position = ship
-	visual.rotation = Vector3(0, lerp_angle(_yaw_from, PI, smooth), sin(t * PI) * 0.6)
+	visual.position = ship - _jump_to * smooth
+	visual.basis = Basis(_look_from.slerp(Quaternion(Vector3.UP, PI), smooth)) * Basis(Vector3.BACK, sin(t * PI) * 0.6)
 	visual.scale = Vector3.ONE * lerpf(1.0, _scale_to, smooth)
 	var hop := minf(t / 0.6, 1.0) # Teo llega antes de que la nave termine de girar
-	_teo.global_position = _jump_from.lerp(ship, hop) + Vector3(0, sin(hop * PI) * 5.0 + 0.8, 0)
+	_teo.position = ship * hop - _jump_to * smooth + Vector3(0, sin(hop * PI) * 5.0 + 0.8, 0)
 	_teo.rotation = Vector3(-hop * TAU, PI, 0)
-	reticle = Vector3(position.x * 1.25, position.y * 1.25, RETICLE_Z)
 	if hop >= 1:
 		_teo.visible = false
 	if t >= 1:
@@ -407,7 +443,7 @@ func _tick_jump(delta: float) -> void:
 		_safe = 0.9
 		visual.position = Vector3.ZERO
 		visual.rotation = Vector3(0, PI, 0)
-		Fx.ring(position, 4.5, data().color, 0.35)
+		Fx.ring(position, 4.5, data().color, 0.35, true)
 		Fx.shake(0.2)
 		game.on_landed()
 
@@ -416,14 +452,14 @@ func _tick_jump(delta: float) -> void:
 
 func _dress(delta: float) -> void:
 	if _jump < 0:
-		var roll := -_vel.x * 0.028
+		var roll := -_turn.x * 0.75
 		if _dodge > 0:
 			roll -= _dodge_dir * TAU * (1 - _dodge / DODGE_TIME)
-		visual.rotation = Vector3(-_vel.y * 0.02, PI - _vel.x * 0.016, -roll)
+		visual.rotation = Vector3(-_turn.y * 0.32, PI - _turn.x * 0.3, -roll)
 		visual.visible = _safe <= 0 or _dodge > 0 or _ram > 0 or fmod(_time, 0.14) < 0.09
 	var worn := kind != Ships.Kind.CARGO and energy <= 0
 	if worn and randf() < delta * 14:
-		Fx.puff(position + Vector3(randf_range(-0.6, 0.6), 0.5, 1.5), Fx.SMOKE.pick_random(), 1.0)
+		Fx.puff(world(Vector3(randf_range(-0.6, 0.6), 0.5, 1.5)), Fx.SMOKE.pick_random(), 1.0)
 	_flame_mat.albedo_color = Color("ff9a1f") * 1.5 if _ram > 0 or worn else Color("39c8ff") * 1.5
 	_flame_mat.albedo_color.a = 0.85
 	for f in _flames:
