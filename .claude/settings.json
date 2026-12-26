@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./scripts/probar.sh:*)",
+      "Bash(./scripts/windows.sh:*)",
+      "Bash(./scripts/ps4-godot.sh:*)"
+    ]
+  }
+}

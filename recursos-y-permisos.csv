@@ -1,0 +1,75 @@
+archivo,tipo,origen,hecho con IA,permiso de uso comercial,notas
+arte/concepto/robanaves-concepto.png,imagen de concepto,Creada con código en este proyecto,Sí,Sin material de terceros conocido; confirmar antes de publicar,Muestra la idea; no es arte final
+documentos/plan-de-desarrollo.md,documento,Escrito a partir de la historia de Rigoberto,Sí,Uso interno,Copia del plan del 26 de diciembre de 2026
+assets/modelos/NaveTeo.glb,modelo 3D,Quaternius en https://poly.pizza/m/uCeLfsdmNP,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Torreta.glb,modelo 3D,Quaternius en https://poly.pizza/m/hThPXDCbwl,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/PlanetaNaranja.glb,modelo 3D,Quaternius en https://poly.pizza/m/IVnmauIgWX,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/PlanetaAnillo.glb,modelo 3D,Quaternius en https://poly.pizza/m/9g1aIbfR9Y,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/PlanetaRojo.glb,modelo 3D,Quaternius en https://poly.pizza/m/hKZtOOMadH,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/PlanetaMorado.glb,modelo 3D,Quaternius en https://poly.pizza/m/5zzi8WUMXj,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/PlanetaVerde.glb,modelo 3D,Quaternius en https://poly.pizza/m/B7xd3SZq0z,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Luna.glb,modelo 3D,Quaternius en https://poly.pizza/m/4NxxeyYMPJ,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Roca1.glb,modelo 3D,Quaternius en https://poly.pizza/m/b7gRkv0cEa,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Roca2.glb,modelo 3D,Quaternius en https://poly.pizza/m/34W5ymEePk,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Roca3.glb,modelo 3D,Quaternius en https://poly.pizza/m/HtpdTh3Ld6,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Roca4.glb,modelo 3D,Quaternius en https://poly.pizza/m/li0YBlBEMz,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Roca5.glb,modelo 3D,Quaternius en https://poly.pizza/m/54jZKTAt5p,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Cristal1.glb,modelo 3D,Quaternius en https://poly.pizza/m/STixpWYaTd,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Cristal2.glb,modelo 3D,Quaternius en https://poly.pizza/m/pf5lzmgr2J,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Cristal3.glb,modelo 3D,Quaternius en https://poly.pizza/m/nBlnK8G6xw,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026
+assets/modelos/Teo.glb,modelo 3D,Generado por herramientas/exportar_naves.py a partir de arte/concepto/codigo,Sí,Sin material de terceros conocido; confirmar antes de publicar,Sencillo; se rehará al hacer el nivel terminado
+assets/sonidos/disparo_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: laserSmall_000.ogg
+assets/sonidos/disparo_2.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: laserSmall_001.ogg
+assets/sonidos/disparo_3.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: laserSmall_002.ogg
+assets/sonidos/disparo_enemigo_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: laserRetro_000.ogg
+assets/sonidos/disparo_enemigo_2.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: laserRetro_001.ogg
+assets/sonidos/gancho_lanza_1.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: spring_02.ogg
+assets/sonidos/gancho_lanza_2.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: spring_03.ogg
+assets/sonidos/gancho_agarra_1.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: spring_05.ogg
+assets/sonidos/gancho_agarra_2.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: spring_06.ogg
+assets/sonidos/collar_rompe_1.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: metal_03.ogg
+assets/sonidos/collar_rompe_2.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: metal_05.ogg
+assets/sonidos/gancho_falla_1.ogg,sonido,Kenney https://opengameart.org/content/interface-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: drop_002.ogg
+assets/sonidos/mira_1.ogg,sonido,Kenney https://opengameart.org/content/interface-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: tick_002.ogg
+assets/sonidos/salto_1.mp3,sonido,Kenney https://opengameart.org/node/12493,No declarado por el autor,Sí (CC0 1.0),Temporal; original: phaserUp4.mp3
+assets/sonidos/salto_2.mp3,sonido,Kenney https://opengameart.org/node/12493,No declarado por el autor,Sí (CC0 1.0),Temporal; original: phaserUp5.mp3
+assets/sonidos/misil_1.ogg,sonido,rubberduck https://opengameart.org/content/50-cc0-sci-fi-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: rocket_01.ogg
+assets/sonidos/explosion_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: explosionCrunch_000.ogg
+assets/sonidos/explosion_2.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: explosionCrunch_001.ogg
+assets/sonidos/explosion_3.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: explosionCrunch_002.ogg
+assets/sonidos/explosion_4.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: explosionCrunch_003.ogg
+assets/sonidos/explosion_grande_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: lowFrequency_explosion_000.ogg
+assets/sonidos/explosion_grande_2.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: lowFrequency_explosion_001.ogg
+assets/sonidos/dano_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: impactMetal_000.ogg
+assets/sonidos/dano_2.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: impactMetal_001.ogg
+assets/sonidos/dano_3.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: impactMetal_002.ogg
+assets/sonidos/golpe_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: impactMetal_003.ogg
+assets/sonidos/golpe_2.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: impactMetal_004.ogg
+assets/sonidos/acido_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: slime_000.ogg
+assets/sonidos/acido_2.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: slime_001.ogg
+assets/sonidos/embestida_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: thrusterFire_000.ogg
+assets/sonidos/embestida_2.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: thrusterFire_001.ogg
+assets/sonidos/esquiva_1.mp3,sonido,Kenney https://opengameart.org/node/12493,No declarado por el autor,Sí (CC0 1.0),Temporal; original: phaseJump3.mp3
+assets/sonidos/agotada_1.mp3,sonido,Kenney https://opengameart.org/node/12493,No declarado por el autor,Sí (CC0 1.0),Temporal; original: lowDown.mp3
+assets/sonidos/cristal_1.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: glass_01.ogg
+assets/sonidos/cristal_2.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: glass_02.ogg
+assets/sonidos/cristal_3.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: glass_03.ogg
+assets/sonidos/tramo_1.mp3,sonido,Kenney https://opengameart.org/node/12493,No declarado por el autor,Sí (CC0 1.0),Temporal; original: powerUp2.mp3
+assets/sonidos/final_1.mp3,sonido,Kenney https://opengameart.org/node/12493,No declarado por el autor,Sí (CC0 1.0),Temporal; original: powerUp7.mp3
+assets/sonidos/menu_1.ogg,sonido,Kenney https://opengameart.org/content/interface-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: select_002.ogg
+assets/sonidos/aceptar_1.ogg,sonido,Kenney https://opengameart.org/content/interface-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: confirmation_001.ogg
+assets/sonidos/motor_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: spaceEngineLow_000.ogg
+assets/musica/combate.ogg,música,MintoDog https://opengameart.org/content/space-battle,No declarado por el autor,Sí (CC0 1.0),Pista temporal: Space Battle
+assets/fuentes/LilitaOne.ttf,letra,Juan Montoreano https://github.com/google/fonts/tree/main/ofl/lilitaone,No,Sí (SIL OFL 1.1),Licencia en assets/fuentes/LICENCIA_LilitaOne_OFL.txt
+assets/icono.png,imagen,Recorte de arte/concepto/robanaves-concepto.png,Sí,Sin material de terceros conocido; confirmar antes de publicar,Icono provisional
+assets/modelos/Caza.glb,modelo 3D,Quaternius en https://poly.pizza/m/xNbtFQwirO,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026; el juego puede cambiarle el color
+assets/modelos/NaveVerde.glb,modelo 3D,Quaternius en https://poly.pizza/m/PQzePrvBCD,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026; el juego puede cambiarle el color
+assets/modelos/NaveRoja.glb,modelo 3D,Quaternius en https://poly.pizza/m/DbGajMHrvp,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026; el juego puede cambiarle el color
+assets/modelos/Cazadora.glb,modelo 3D,Quaternius en https://poly.pizza/m/Jqfed124pQ,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026; el juego puede cambiarle el color
+assets/modelos/Comepiedras.glb,modelo 3D,Quaternius en https://poly.pizza/m/u105mYHLHU,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026; el juego puede cambiarle el color
+assets/modelos/Tragona.glb,modelo 3D,Quaternius en https://poly.pizza/m/htfBk9vPfw,No,Sí (CC0 1.0),Descargado el 26 de diciembre de 2026; el juego puede cambiarle el color
+assets/sonidos/rayo_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: forceField_000.ogg
+assets/sonidos/alarma_1.mp3,sonido,Kenney https://opengameart.org/node/12493,No declarado por el autor,Sí (CC0 1.0),Temporal; original: lowThreeTone.mp3
+assets/sonidos/jefe_ataca_1.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: laserLarge_000.ogg
+assets/sonidos/jefe_ataca_2.ogg,sonido,Kenney https://opengameart.org/content/sci-fi-sounds,No declarado por el autor,Sí (CC0 1.0),Temporal; original: laserLarge_001.ogg
+assets/sonidos/jefe_llega_1.ogg,sonido,rubberduck https://opengameart.org/content/100-cc0-sfx,No declarado por el autor,Sí (CC0 1.0),Temporal; original: gong_01.ogg

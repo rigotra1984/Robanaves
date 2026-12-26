@@ -1,0 +1,6 @@
+.godot/
+build/
+.DS_Store
+__pycache__/
+*.translation
+.claude/settings.local.json

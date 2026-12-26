@@ -1,0 +1,156 @@
+class_name Shots
+extends Node3D
+## Disparos de los dos bandos. Los del enemigo tienen un color reservado y se dibujan por encima de los efectos.
+
+const ENEMY_COLOR := Color("ff2f8f")
+const ENEMY_SPEED := 29.0
+const PLAYER_SPEED := 150.0
+const ASSIST := 1.4 # cuanto se perdona al apuntar, en unidades alrededor del blanco
+
+var field: Field
+
+var _mine: Array[Dictionary] = []
+var _theirs: Array[Dictionary] = []
+var _pool := {true: [], false: []}
+var _mesh := {}
+var _clearing := false
+
+
+func _init() -> void:
+	for mine: bool in [true, false]:
+		var core := CapsuleMesh.new()
+		core.radius = 0.13 if mine else 0.42
+		core.height = 3.4 if mine else 1.7
+		core.radial_segments = 8
+		core.rings = 3
+		core.material = Fx.glow(Color("8ff4ff") if mine else Color.WHITE, 1.0, 1.5)
+		if not mine:
+			var shell := Fx.glow(ENEMY_COLOR, 0.8, 1.3)
+			shell.grow = true
+			shell.grow_amount = 0.28
+			shell.no_depth_test = true
+			shell.render_priority = 10
+			core.material.next_pass = shell
+			var top := core.material as StandardMaterial3D
+			top.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			top.no_depth_test = true
+			top.render_priority = 11
+		_mesh[mine] = core
+
+
+func _take(mine: bool) -> MeshInstance3D:
+	if _pool[mine]:
+		var old: MeshInstance3D = _pool[mine].pop_back()
+		old.visible = true
+		return old
+	var m := MeshInstance3D.new()
+	m.mesh = _mesh[mine]
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	return m
+
+
+func _drop(mine: bool, list: Array[Dictionary], i: int) -> void:
+	list[i].node.visible = false
+	_pool[mine].append(list[i].node)
+	list.remove_at(i)
+
+
+func _place(s: Dictionary) -> void:
+	var y: Vector3 = s.vel.normalized()
+	var x := y.cross(Vector3.UP).normalized()
+	s.node.transform = Transform3D(Basis(x, y, x.cross(y)), s.pos)
+
+
+func player_fire(from: Vector3, toward: Vector3, damage: float) -> void:
+	var s := {node = _take(true), pos = from, vel = (toward - from).normalized() * PLAYER_SPEED, damage = damage, life = 0.75}
+	_mine.append(s)
+	_place(s)
+
+
+func enemy_fire(from: Vector3, toward: Vector3, haste := 1.0) -> void:
+	var s := {node = _take(false), pos = from, vel = (toward - from).normalized() * ENEMY_SPEED * haste, life = 4.0}
+	_theirs.append(s)
+	_place(s)
+	Sfx.play("disparo_enemigo", -14)
+
+
+## Como clear, pero al empezar el siguiente fotograma: vale tambien desde un impacto.
+func clear_soon() -> void:
+	_clearing = true
+
+
+func clear() -> void:
+	_clearing = false
+	while _mine:
+		_drop(true, _mine, 0)
+	while _theirs:
+		_drop(false, _theirs, 0)
+
+
+func clear_enemy_near(at: Vector3, r: float) -> void:
+	for i in range(_theirs.size() - 1, -1, -1):
+		if _theirs[i].pos.distance_to(at) < r:
+			Fx.sparks(_theirs[i].pos, ENEMY_COLOR, 3)
+			_drop(false, _theirs, i)
+
+
+## Los disparos que llegaran al jugador en menos de `seconds`. Lo usa el piloto automatico.
+func incoming(seconds: float) -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	for s in _theirs:
+		var t: float = -s.pos.z / maxf(s.vel.z, 0.1)
+		if t > 0 and t < seconds:
+			found.append(s.pos + s.vel * t)
+	return found
+
+
+func tick(delta: float) -> void:
+	if _clearing:
+		clear()
+	for i in range(_mine.size() - 1, -1, -1):
+		var s := _mine[i]
+		var step: Vector3 = s.vel * delta
+		var hit := _first_hit(s.pos, step)
+		s.pos += step
+		s.life -= delta
+		if hit:
+			Fx.sparks(s.pos.lerp(hit.position, 0.7), Color("8ff4ff"), 4)
+			if not hit.hurt(s.damage, "disparo"):
+				Sfx.play("golpe", -20, 1.6)
+		if hit or s.life <= 0:
+			_drop(true, _mine, i)
+		else:
+			_place(s)
+	var p := field.player
+	for i in range(_theirs.size() - 1, -1, -1):
+		var s := _theirs[i]
+		s.pos += s.vel * delta
+		s.life -= delta
+		if p.alive() and absf(s.pos.z) < 1.4 and Vector2(s.pos.x - p.position.x, s.pos.y - p.position.y).length() < Player.HIT_RADIUS + 0.35:
+			if p.rolling():
+				Fx.sparks(s.pos, Color.WHITE, 8)
+				Sfx.play("golpe", -10, 1.5)
+				p.on_deflect()
+			else:
+				p.hit(s.pos)
+			_drop(false, _theirs, i)
+		elif s.life <= 0 or (s.pos.z > 14 and s.vel.z > 0):
+			_drop(false, _theirs, i)
+		else:
+			_place(s)
+
+
+# El disparo va tan rapido que se salta blancos: se mira el tramo entero.
+func _first_hit(from: Vector3, step: Vector3) -> Thing:
+	var best: Thing = null
+	var best_t := 2.0
+	for t in field.things:
+		if t.gone:
+			continue
+		var r := t.radius + (ASSIST if t.is_enemy else 0.1)
+		var u := clampf((t.position - from).dot(step) / step.length_squared(), 0, 1)
+		if u < best_t and (from + step * u).distance_to(t.position) < r:
+			best = t
+			best_t = u
+	return best
