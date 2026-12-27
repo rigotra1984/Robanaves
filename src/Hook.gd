@@ -114,7 +114,7 @@ func _mark() -> void:
 func _launch() -> void:
 	state = State.FLY
 	_t = 0
-	_miss = game.player.reticle * Vector3(1, 1, 0.8)
+	_miss = game.player.muzzle().lerp(game.player.reticle, 0.8)
 	_show(true)
 	Sfx.play("gancho_lanza", -4)
 	game.notes.hook(target != null)
@@ -136,6 +136,6 @@ func _draw_rope(a: Vector3, b: Vector3) -> void:
 	var y := (b - a).normalized()
 	if y.length() < 0.5:
 		return
-	var x := y.cross(Vector3.UP).normalized()
+	var look := Fx.along(y)
 	for i in _coils.size():
-		_coils[i].global_transform = Transform3D(Basis(x, y, x.cross(y)), a.lerp(b, (i + 0.5) / _coils.size()))
+		_coils[i].global_transform = Transform3D(look, a.lerp(b, (i + 0.5) / _coils.size()))

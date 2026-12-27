@@ -13,24 +13,24 @@ func think(g: Game, real: float, out: Pilot) -> void:
 	out.dodge = false
 	out.fire = true
 	_wait -= real
-	var here := Vector2(p.position.x, p.position.y)
 
-	# 1. Apartarse de lo que viene.
+	# 1. Apartarse de lo que viene. Todo se mira desde la nave: el centro es por donde va a pasar.
 	var away := Vector2.ZERO
 	for t in g.field.things:
 		if not t.is_enemy or (t is Enemy and t.kind == Enemy.Kind.TURRET):
-			var secs: float = -t.position.z / g.field.speed
-			var d := here - Vector2(t.position.x, t.position.y)
-			if secs > -0.05 and secs < 1.1 and d.length() < t.radius + 2.6:
-				away += (d.normalized() if d.length() > 0.1 else Vector2.RIGHT) * (1.3 - secs)
+			var at := p.local(t.position)
+			var secs := -at.z / (p.velocity - t.vel).length()
+			var d := -Vector2(at.x, at.y)
+			if secs > -0.05 and secs < 1.3 and d.length() < t.radius + 3.5:
+				away += (d.normalized() if d.length() > 0.1 else Vector2.RIGHT) * (1.5 - secs)
 	for s in g.field.shots.incoming(0.45):
-		var d := here - Vector2(s.x, s.y)
+		var d := -Vector2(s.x, s.y)
 		if d.length() < 2.4:
 			away += d.normalized() if d.length() > 0.1 else Vector2.UP
 			if d.length() < 1.6 and randf() < 0.1:
 				out.dodge = true
 
-	# 2. Poner la mira sobre algo que interese.
+	# 2. Girar hacia algo que interese, aunque este detras.
 	var boss := g.field.boss()
 	var want_ship := p.kind == Ships.Kind.CARGO or p.energy < 30 or p.armor <= 1 or boss != null
 	if Ships.is_boss(p.kind):
@@ -39,16 +39,21 @@ func think(g: Game, real: float, out: Pilot) -> void:
 		out.dodge = true
 	var goal: Thing = null
 	var best := INF
-	for t in g.field.enemies():
-		var cost := here.distance_to(Vector2(t.position.x, t.position.y)) - (50.0 if t.stealable == want_ship else 0.0) - (500.0 if t is Boss and t.stunned > 0 else 0.0)
+	for t in g.field.things:
+		if not t.is_enemy or t.gone or not t.solid_or_boss():
+			continue
+		var at := p.local(t.position)
+		var cost := at.length() + 40 * at.angle_to(Vector3.FORWARD) - (80.0 if t.stealable == want_ship else 0.0) - (500.0 if t is Boss and t.stunned > 0 else 0.0)
 		if cost < best:
 			best = cost
 			goal = t
 	if away:
 		out.stick = away.limit_length(1)
 	elif goal:
-		var to := Vector2(goal.position.x, goal.position.y) * (46.0 + 12.0) / (12.0 - goal.position.z) - Vector2(p.reticle.x, p.reticle.y)
-		out.stick = (to * 0.12).limit_length(1)
+		var at := p.local(goal.position)
+		var aim := p.local(p.reticle)
+		var to := Vector2(at.x, at.y).normalized() if at.z > -3 else Vector2(at.x, at.y) / -at.z - Vector2(aim.x, aim.y) / -aim.z
+		out.stick = (to * 4).limit_length(1)
 
 	# 3. Gancho y poder.
 	if want_ship and g.hook.target and _wait <= 0:

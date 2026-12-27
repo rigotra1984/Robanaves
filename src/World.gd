@@ -1,8 +1,9 @@
 class_name World
 extends Node3D
-## El espacio: cielo, luz, planetas y las rayas que dan sensacion de velocidad. No afecta al juego.
+## El espacio: cielo, luz y polvo quieto que, al pasar entre el, da sensacion de velocidad. No afecta al juego.
 
-const STREAKS := 130
+const STREAKS := 150
+const DUST := 75.0 # el polvo llena un cubo de este medio lado alrededor del jugador
 const SKY := """
 shader_type sky;
 render_mode use_quarter_res_pass;
@@ -34,7 +35,6 @@ var env := Environment.new()
 
 var _streaks := MultiMeshInstance3D.new()
 var _points := PackedVector3Array()
-var _planets: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -72,13 +72,8 @@ func _ready() -> void:
 	back.light_energy = 0.6
 	add_child(back)
 
-	_planet("PlanetaAnillo", 330, Vector3(-300, 90, -620))
-	_planet("PlanetaVerde", 90, Vector3(300, 150, -640))
-	_planet("PlanetaMorado", 130, Vector3(250, -170, -660))
-	_planet("Luna", 36, Vector3(-60, 190, -600))
-
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.05, 0.05, 1)
+	mesh.size = Vector3(0.05, 1, 0.05)
 	mesh.material = Fx.glow(Color("bfe8ff"), 0.55, 1.2)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -86,35 +81,23 @@ func _ready() -> void:
 	mm.instance_count = STREAKS
 	_streaks.multimesh = mm
 	_streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_streaks.custom_aabb = AABB(Vector3(-60, -60, -200), Vector3(120, 120, 230))
+	_streaks.custom_aabb = AABB(Vector3.ONE * -DUST, Vector3.ONE * DUST * 2)
 	add_child(_streaks)
 	for i in STREAKS:
-		_points.append(_random_point(randf_range(-170, 10)))
+		_points.append(Vector3(randf_range(-DUST, DUST), randf_range(-DUST, DUST), randf_range(-DUST, DUST)))
 
 
-func _planet(name: String, size: float, at: Vector3) -> void:
-	var p := Models.make(name, size)
-	add_child(p)
-	p.position = at
-	p.rotation = Vector3(0.4, randf() * TAU, 0.25)
-	for m in Models.meshes(p):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_planets.append(p)
-
-
-# Fuera del pasillo central, para no tapar la accion.
-func _random_point(z: float) -> Vector3:
-	var a := randf() * TAU
-	var r := randf_range(9, 42)
-	return Vector3(cos(a) * r, sin(a) * r * 0.75, z)
-
-
-func tick(delta: float, speed: float) -> void:
-	var long := clampf(speed * 0.09, 0.6, 9.0)
+## El polvo no se mueve: el que queda atras vuelve a salir por delante.
+func tick(at: Vector3, velocity: Vector3) -> void:
+	_streaks.position = at
+	var speed := velocity.length()
+	var ahead := velocity / speed if speed > 0.1 else Vector3.FORWARD
+	var look := Fx.along(ahead)
+	look.y *= clampf(speed * 0.045, 0.1, 3.5)
 	for i in STREAKS:
-		_points[i].z += speed * 1.5 * delta
-		if _points[i].z > 14:
-			_points[i] = _random_point(-170)
-		_streaks.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, 1, long)), _points[i]))
-	for p in _planets:
-		p.rotate_object_local(Vector3.UP, 0.02 * delta)
+		var d := _points[i] - at
+		d = Vector3(wrapf(d.x, -DUST, DUST), wrapf(d.y, -DUST, DUST), wrapf(d.z, -DUST, DUST))
+		_points[i] = at + d
+		# Pegado a la nave taparia la accion.
+		var clear := (d - ahead * d.dot(ahead)).length_squared() > 49
+		_streaks.multimesh.set_instance_transform(i, Transform3D(look if clear else Basis.from_scale(Vector3.ZERO), d))

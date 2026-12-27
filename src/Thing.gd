@@ -9,10 +9,17 @@ var points := 0
 var stealable := false
 var is_enemy := false
 var gone := false
+var vel := Vector3.ZERO # hacia donde va: sirve para apuntar por delante
 var solid := true # se puede chocar con ella
 var visual: Node3D
+var aimed := false: # esta en la mira: se tiñe mientras lo este
+	set(on):
+		if on != aimed:
+			aimed = on
+			_tint()
 
 static var _white: StandardMaterial3D
+static var _aimed_mat: StandardMaterial3D
 var _flash := 0.0
 
 
@@ -41,16 +48,28 @@ func hurt(amount: float, source: String) -> bool:
 
 func _flash_now() -> void:
 	_flash = 0.09
+	_tint()
+
+
+## El color de la mira late: asi se nota tambien en las naves amarillas o naranjas.
+static func pulse_aim(time: float) -> void:
+	if _aimed_mat:
+		_aimed_mat.albedo_color.a = 0.5 + 0.25 * sin(time * 13)
+
+
+# El destello del golpe manda sobre el color de la mira.
+func _tint() -> void:
 	if not _white:
 		_white = Fx.glow(Color.WHITE, 0.75)
-	Models.overlay(visual, _white)
+		_aimed_mat = Fx.glow(Shots.AIM_COLOR, 0.5, 1.3)
+	Models.overlay(visual, _white if _flash > 0 else (_aimed_mat if aimed else null))
 
 
 func fade_flash(delta: float) -> void:
 	if _flash > 0:
 		_flash -= delta
 		if _flash <= 0:
-			Models.overlay(visual, null)
+			_tint()
 
 
 func _die(_source: String) -> void:

@@ -6,6 +6,7 @@ enum Page { TITLE, PLAY, PAUSE, RESULTS }
 
 const CYAN := Color("39e6ff")
 const YELLOW := Color("ffd23b")
+const ORANGE := Color("ff9a3c")
 const INK := Color("1a0f33")
 
 var game: Game
@@ -19,6 +20,7 @@ var _text := ""
 var _text_color := Color.WHITE
 var _text_age := 9.0
 var _lock := 0.0
+var _aim := 0.0 # de 0 a 1: la mira se cierra sobre el blanco
 var _shown_score := 0.0
 
 
@@ -36,6 +38,7 @@ func tick(real: float) -> void:
 	_time += real
 	_text_age += real
 	_lock = minf(_lock + real * 6, 1.0) if game.hook.target else 0.0
+	_aim = move_toward(_aim, 1.0 if game.field.shots.aimed else 0.0, real * 9)
 	_shown_score = lerpf(_shown_score, game.score, 1 - exp(-10 * real))
 	queue_redraw()
 
@@ -101,6 +104,7 @@ func _draw_play() -> void:
 		_draw_marks()
 		_draw_reticle()
 		_draw_lock()
+		_draw_threats()
 		_draw_chase()
 	_draw_boss()
 	_draw_ship_panel()
@@ -115,11 +119,18 @@ func _draw_reticle() -> void:
 	var at := game.camera.unproject_position(game.player.reticle)
 	var near := game.camera.unproject_position(game.player.position.lerp(game.player.reticle, 0.45))
 	draw_arc(near, 13, 0, TAU, 20, Color(1, 1, 1, 0.45), 3, true)
+	# Con una nave a tiro cambia de color y tambien de forma: se cierra, gira y saca cuatro puntas.
+	var color := Color.WHITE.lerp(Shots.AIM_COLOR, _aim)
+	var r := lerpf(34, 27, _aim)
 	for i in 4:
-		var a := i * PI / 2 + PI / 4
-		draw_arc(at, 34, a - 0.5, a + 0.5, 10, INK, 10, true)
-		draw_arc(at, 34, a - 0.5, a + 0.5, 10, Color.WHITE, 5, true)
-	draw_circle(at, 5, Color.WHITE)
+		var a := i * PI / 2 + PI / 4 * (1 + _aim)
+		draw_arc(at, r, a - 0.5, a + 0.5, 10, INK, 10 + 2 * _aim, true)
+		draw_arc(at, r, a - 0.5, a + 0.5, 10, color, 5 + 2 * _aim, true)
+		if _aim > 0:
+			var d := Vector2.from_angle(a)
+			draw_line(at + d * r, at + d * (r + 20 * _aim), INK, 11, true)
+			draw_line(at + d * r, at + d * (r + 17 * _aim), color, 6, true)
+	draw_circle(at, 5 + 2 * _aim, color)
 
 
 # Esquinas alrededor de lo que se puede robar: es lo que dice "esta si".
@@ -134,6 +145,28 @@ func _draw_marks() -> void:
 			var pts := PackedVector2Array([corner - Vector2(c.x * r * 0.4, 0), corner, corner - Vector2(0, c.y * r * 0.4)])
 			draw_polyline(pts, INK, 9, true)
 			draw_polyline(pts, CYAN, 5, true)
+
+
+# Flecha en el borde hacia cada nave que no se ve: hacia ahi hay que girar. Celeste si se puede robar.
+func _draw_threats() -> void:
+	var cam := game.camera
+	for t in game.field.things:
+		if not t.is_enemy or t.gone or t is Enemy and t.hunting:
+			continue
+		var at := cam.to_local(t.position)
+		if at.length() > 170 or at.z < 0 and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(t.position)):
+			continue
+		var dir := Vector2(at.x, -at.y)
+		dir = dir.normalized() if dir.length() > 0.5 else Vector2.DOWN
+		var near := clampf(1.2 - at.length() / 130, 0.45, 1.0)
+		var tip := size / 2 + dir * Vector2(size.x * 0.4, size.y * 0.36)
+		var long := 44 * near * (2.4 if t is Boss else 1.0) * (1.35 if t.charging() else 1.0)
+		var side := dir.orthogonal() * long * 0.62
+		var color := CYAN if t.stealable else (YELLOW if t.charging() else ORANGE)
+		var pts := PackedVector2Array([tip + dir * long, tip + side, tip + dir * long * 0.3, tip - side])
+		draw_colored_polygon(pts, color)
+		pts.append(pts[0])
+		draw_polyline(pts, INK, 5, true)
 
 
 # Las cazadoras van detras de la camara o casi: el aviso se dibuja en el borde, con lo que hay que pulsar.

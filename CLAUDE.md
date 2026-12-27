@@ -1,6 +1,6 @@
 # Robanaves
 
-Juego de naves con vuelo guiado en Godot 4.7.2 (GDScript), para Windows y PS4 homebrew. Enganchas una nave enemiga, saltas a ella y la tuya sale como misil. Habla con el usuario en español.
+Juego de naves con vuelo libre en 360 grados en Godot 4.7.2 (GDScript), para Windows y PS4 homebrew. Enganchas una nave enemiga, saltas a ella y la tuya sale como misil. Habla con el usuario en español.
 
 El plan es `documentos/plan-de-desarrollo.md`, con los cambios de `documentos/decisiones.md`, que manda. Estamos en la **etapa 2, la demo**: responde a «¿robar una nave y lanzar la anterior divierte durante 3 minutos?». Lleva dos jefes porque el usuario los pidió. No añadas historia, más naves robables ni niveles hasta que pase su prueba (4 de 5 personas entienden el robo sin ayuda y quieren repetir). Las ideas nuevas van a `documentos/despues.md`.
 
@@ -25,8 +25,8 @@ El plan es `documentos/plan-de-desarrollo.md`, con los cambios de `documentos/de
 3. Se entiende sin leer un tutorial.
 4. El rosa `Shots.ENEMY_COLOR` es solo para los disparos enemigos, que se dibujan por encima de todo.
 5. Lo que se puede robar, y solo eso, lleva las esquinas celestes del Hud.
-6. Los enemigos son naves, sin ojos ni cara, y son perseguidores: llegan por detrás, de uno en uno y en oleadas (`Field.wave`). Nada de paracaídas.
-7. Los asteroides van sueltos y con hueco entre ellos (`Field.belt`), nunca en fila ni en muro.
+6. Los enemigos son naves, sin ojos ni cara, y son perseguidores: vienen de frente, de uno en uno y en oleadas (`Field.wave`), pasan de largo y dan la vuelta para ponerse detrás (`Enemy.State`). Nada de paracaídas.
+7. Los asteroides están quietos: es el jugador quien se mueve. Van sueltos y con hueco entre ellos (`Field.belt`), nunca en fila ni en muro. En el espacio solo hay rocas y naves, sin planetas.
 8. Godot se queda en 4.7.2, sin C#, sin GDExtension y sin el renderer Compatibility: es lo que admite el port de PS4.
 9. Todo se puede hacer con mando. Los nombres de los botones salen de `Gamepad.label`.
 10. Vibración, temblor y destellos se pueden bajar: usa `Gamepad.rumble`, `Fx.shake` y `Fx.flash`, nunca otra vía.
@@ -35,7 +35,7 @@ El plan es `documentos/plan-de-desarrollo.md`, con los cambios de `documentos/de
 
 - GDScript con tipos y tabuladores. Identificadores en inglés; comentarios y textos en español.
 - Un comentario `##` al principio de cada clase dice para qué sirve. Los demás explican el porqué.
-- No hay motor de física: los choques son esferas calculadas en `Field` y `Shots`. El mundo se mueve hacia +Z y el jugador se queda en z = 0.
+- No hay motor de física: los choques son esferas calculadas en `Field` y `Shots`. El mundo está quieto y el jugador vuela por él, sin límites ni arriba o abajo fijos: para saber qué tiene delante se usa `Player.local` (-z es delante) y para colocar algo respecto a la nave, `Player.world`; nunca coordenadas del mundo a pelo. Los modelos miran hacia +Z (`Fx.facing`).
 - Aspecto: cartoon 3D como MundoDemo, con modelos de Quaternius (CC0) y materiales mates de `Models.gd`.
 - Todo recurso nuevo se anota en `recursos-y-permisos.csv`; `probar.sh` lo comprueba.
 

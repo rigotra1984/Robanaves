@@ -79,7 +79,7 @@ func tick(delta: float, time: float, field: Field) -> void:
 	_alone = 0.0 if field.stealable_count() > 0 else _alone + delta
 	if _alone > 3.0 and time > 8 and (time < LENGTH - 14 or field.boss()):
 		_alone = 0
-		field.enemy([G, R].pick_random(), Vector3([-8.0, 8.0].pick_random(), randf_range(-3, 3), -31), 14.0)
+		field.enemy([G, R].pick_random(), Vector3([-8.0, 8.0].pick_random(), randf_range(-3, 3), 0))
 
 
 static func section(time: float) -> int:

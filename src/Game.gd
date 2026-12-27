@@ -5,7 +5,6 @@ extends Node3D
 signal finished
 signal message(text: String, color: Color)
 
-const SPEED := 34.0
 const FOV := 58.0
 
 var field := Field.new()
@@ -30,7 +29,8 @@ var _slow := 1.0
 var _slow_left := 0.0
 var _respawn := -1.0
 var _shake_time := 0.0
-var _look := Vector3.ZERO
+var _anchor := Vector3.ZERO # la nave, con retraso en las esquivas
+var _view := Basis.IDENTITY # la orientacion de la nave, con retraso en los giros
 var _chain := 0 # robos seguidos sin recibir daño
 
 
@@ -49,7 +49,7 @@ func _ready() -> void:
 	camera.far = 1200
 	add_child(camera)
 	camera.make_current()
-	_move_camera(1.0)
+	_snap_camera()
 
 
 func start() -> void:
@@ -68,6 +68,7 @@ func idle() -> void:
 	over = false
 	_clear()
 	player.reset()
+	_snap_camera()
 
 
 func _clear() -> void:
@@ -85,6 +86,7 @@ func _restart(time: float) -> void:
 	_respawn = -1
 	level.seek(time)
 	player.reset()
+	_snap_camera()
 
 
 ## Camara lenta: manda la mas lenta que se pida.
@@ -105,17 +107,16 @@ func _process(delta: float) -> void:
 	if _slow_left > 0:
 		delta *= _slow
 	var boost := 1.0 if player.ramming() else 0.0
-	field.speed = lerpf(field.speed, SPEED * (1 + boost * 1.1), 1 - exp(-6 * delta))
-	world.tick(delta, field.speed)
 	Sfx.tick(real, running, boost)
 	if running:
 		_tick_run(delta, real)
 	else:
-		player.position = Vector3(sin(Time.get_ticks_msec() * 0.0007) * 3, cos(Time.get_ticks_msec() * 0.0009) * 1.2, 0)
 		pilot = Pilot.new()
 		player.tick(delta, pilot)
-		player.position.z = 0
-	_move_camera(real)
+		field.drift(delta)
+	world.tick(player.position, player.velocity)
+	Fx.tick(delta, player.velocity)
+	_move_camera(delta, real)
 	Fx.trauma = maxf(Fx.trauma - real * 1.7, 0)
 	Fx.whiteout = maxf(Fx.whiteout - real * 2.2, 0)
 	hurt_glow = maxf(hurt_glow - real * 1.6, 0)
@@ -160,17 +161,22 @@ func _tick_run(delta: float, real: float) -> void:
 			_missiles.remove_at(i)
 
 
-func _move_camera(real: float) -> void:
-	var p := player.position
+func _snap_camera() -> void:
+	_anchor = player.position
+	_view = player.basis
+	_move_camera(0, 0)
+
+
+# Va detras de la nave y gira con ella, tambien boca abajo. El retraso deja ver hacia donde se esta girando.
+func _move_camera(delta: float, real: float) -> void:
 	var k := 1 - exp(-7.0 * real)
-	var want := Vector3(p.x * 0.78, p.y * 0.74 + 2.3, 12.0 + (2.0 if player.ramming() else 0.0))
-	camera.position = camera.position.lerp(want, k)
-	_look = _look.lerp(Vector3(p.x * 0.9, p.y * 0.86 + 0.6, -30), k)
-	camera.look_at(_look)
+	_anchor = (_anchor + player.velocity * delta).lerp(player.position, k)
+	_view = _view.slerp(player.basis, k).orthonormalized()
+	camera.look_at_from_position(_anchor + _view * Vector3(0, 2.3, 12), _anchor + _view * Vector3(0, 0.6, -30), _view.y)
 	camera.fov = lerpf(camera.fov, FOV + (14.0 if player.ramming() else 0.0) + (5.0 if player.jumping() else 0.0), k)
 	_shake_time += real * 28
 	var s := Fx.trauma * Fx.trauma
-	camera.rotation += Vector3(sin(_shake_time * 1.1), sin(_shake_time * 1.37 + 2), sin(_shake_time * 0.93 + 4)) * s * 0.035
+	camera.basis *= Basis.from_euler(Vector3(sin(_shake_time * 1.1), sin(_shake_time * 1.37 + 2), sin(_shake_time * 0.93 + 4)) * s * 0.035)
 
 
 # --- Lo que va pasando ------------------------------------------------------------------------------------
@@ -206,8 +212,10 @@ func launch_missile(body: Node3D, kind: Ships.Kind, at: Vector3, stolen: Enemy) 
 		goal = field.nearest_to_reticle(list.filter(func(t: Thing) -> bool: return not t.stealable))
 	if not goal:
 		goal = field.nearest_to_reticle(list)
+	if not goal: # nadie delante: da la vuelta y va a por quien persigue
+		goal = field.nearest_enemy(140, stolen)
 	if not goal:
-		goal = field.nearest_to_reticle(field.things.filter(func(t: Thing) -> bool: return not t.gone and not t.is_enemy and t.position.z < -15 and t.position.z > -110))
+		goal = field.nearest_to_reticle(field.things.filter(func(t: Thing) -> bool: return not t.gone and not t.is_enemy and field.in_front(t, 15, 110)))
 	var m := Missile.new()
 	add_child(m)
 	m.setup(self, body, kind, at, goal)

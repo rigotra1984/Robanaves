@@ -1,7 +1,8 @@
 class_name Enemy
 extends Thing
-## Perseguidores de la flota. Llegan por detras, adelantan al jugador, se dan la vuelta y disparan.
-## Las cazadoras se quedan pegadas a su espalda con un rayo de captura hasta que se las esquiva.
+## Perseguidores de la flota. Vienen de frente, pasan de largo, dan la vuelta y persiguen al jugador disparando. Si no
+## se gira a por ellos, al rato lo adelantan y vuelven a venir de frente: siempre acaban pasando por la mira.
+## Las cazadoras, al pasar, se quedan pegadas a su espalda con un rayo de captura hasta que se las esquiva.
 ## Las naves verde y roja se roban: el Hud las marca siempre con unas esquinas.
 
 enum Kind { FIGHTER, GREEN, RED, TURRET, HUNTER, MINER, MOTHER }
@@ -15,7 +16,11 @@ const DATA := {
 	Kind.MINER: {model = "Comepiedras", size = 24.0, radius = 9.0, hp = 130.0, points = 0, every = 9.0, burst = 1, color = Color("ffc928"), ship = Ships.Kind.MINER},
 	Kind.MOTHER: {model = "Tragona", paint = Color("1fa79c"), size = 44.0, radius = 11.0, hp = 200.0, points = 0, every = 9.0, burst = 1, color = Color("4fe0d0"), ship = Ships.Kind.MOTHER},
 }
-const ENTER := 1.9
+enum State { COME, CHASE, OVERTAKE, HUNT, LEAVE }
+
+const TURN := 2.3 # radianes por segundo
+const CHASE_TIME := 5.0
+const SETTLE := 1.9 # lo que tarda una cazadora en colocarse detras
 const WARN := 0.4 # el brillo de aviso antes de disparar
 const HUNT_WARN := 1.1 # lo que tarda una cazadora en encender el rayo
 const HUNT_BEAM := 2.3
@@ -23,27 +28,30 @@ const HUNT_TRIES := 3
 const HUNT_PULL := 0.42 # captura por segundo: hacen falta dos rayos enteros para atrapar
 
 var kind := Kind.FIGHTER
+var state := State.COME
 var hunting := false # pegada a la espalda del jugador
-var home := Vector3.ZERO # donde se queda
-var stay := 12.0
+var lane := Vector3.ZERO # por que lado del jugador pasa
+var stay := 26.0
 
-var _from := Vector3.ZERO
+var _dir := Vector3.BACK # hacia donde vuela
+var _up := Vector3.UP
+var _speed := 45.0
 var _age := 0.0
-var _phase := randf() * TAU
+var _timer := 0.0 # tiempo en lo que esta haciendo ahora
 var _next_shot := 0.0
 var _left := 0 # disparos que faltan de la rafaga
 var _charge: MeshInstance3D
 var _side := 1.0
+var _spot := Vector3.ZERO # sitio de la cazadora, visto desde la nave
 var _hunt := 0.0
 var _tries := 0
-var _tracers := 2 # disparos desde atras que le quedan
+var _hunted := false # una cazadora esquivada ya no vuelve a pegarse
 var _ray: Tractor
 
 
 func setup(f: Field, k: Kind, at: Vector3, seconds: float) -> void:
 	field = f
 	kind = k
-	home = at
 	stay = seconds
 	is_enemy = true
 	stealable = k == Kind.GREEN or k == Kind.RED
@@ -65,80 +73,155 @@ func setup(f: Field, k: Kind, at: Vector3, seconds: float) -> void:
 	_charge.visible = false
 	add_child(_charge)
 	_charge.position = Vector3(0, -0.2, radius + 0.2)
-	if k == Kind.TURRET:
-		_from = Vector3(at.x, at.y, -190)
-	else: # sale de detras de la camara, por el lado que le toca
-		_side = signf(at.x) if absf(at.x) > 1 else [-1.0, 1.0].pick_random()
-		_from = Vector3(_side * randf_range(13, 20), at.y + randf_range(-2, 7), 26)
-		solid = false
-		hunting = k == Kind.HUNTER
-		if hunting:
-			_ray = Tractor.new()
-			add_child(_ray)
-			_ray.top_level = true
-	position = _from
+	_side = signf(at.x) if absf(at.x) > 1 else [-1.0, 1.0].pick_random()
+	lane = Vector3(at.x, at.y, 0)
+	if k != Kind.TURRET and lane.length() < 5.5: # pasa cerca, pero sin chocar con quien vuela recto
+		lane = Vector3(_side * 5.5, at.y, 0)
+	var p := f.player
+	position = p.world(Vector3(at.x, at.y, -Field.FAR) if k == Kind.TURRET else Vector3(lane.x * 3, lane.y * 3, at.z - Field.FAR))
+	_up = p.basis.y
+	_dir = (p.position - position).normalized()
+	basis = Fx.facing(_dir, _up)
+	if k == Kind.HUNTER:
+		_ray = Tractor.new()
+		add_child(_ray)
+		_ray.top_level = true
 
 
-## Ya esta en su sitio: se puede apuntar y robar.
+## El jugador la tiene delante y cerca: se puede apuntar y robar.
 func ready_to_grab() -> bool:
-	return stealable and not gone and _age > ENTER * 0.75 and position.z < -7 and position.z > -80
+	return stealable and not gone and _age > 0.5 and field.in_front(self, 7, 90)
 
 
 func tick(delta: float) -> void:
 	fade_flash(delta)
 	_age += delta
-	if kind == Kind.TURRET: # va sobre una roca y pasa de largo con ella
-		position.z += field.speed * delta
-		if position.z > 12:
-			gone = true
-	elif hunting:
+	_timer += delta
+	var p := field.player
+	if kind == Kind.TURRET: # quieta sobre su roca, siguiendo al jugador con el cañon
+		_dir = _toward(_dir, p.position - position, TURN * delta)
+		basis = Fx.facing(_dir, _up)
+		gone = position.distance_to(p.position) > Field.FORGET
+		_shoot(delta)
+		return
+	if state == State.HUNT:
 		_tick_hunt(delta)
 		return
-	elif _age < ENTER:
-		var t := _age / ENTER
-		var out := _from.lerp(home, smoothstep(0.0, 1.0, t))
-		position = out + Vector3(_side * sin(t * PI) * 5, 0, 0) # se abre para no atravesar al jugador
-		visual.rotation = Vector3(0, PI * (1 - smoothstep(0.65, 1.0, t)), _side * sin(t * PI) * 0.7)
-		if _tracers > 0 and _age > ENTER * (0.34 - 0.12 * _tracers) and position.z > 6 and field.player.alive():
-			_tracers -= 1
-			# Pasan rozando: avisan de que vienen, pero no dan a quien vuela recto sin verlos.
-			var miss := Vector3(_side * randf_range(2.6, 4.5), randf_range(-2.5, 2.5), 0)
-			field.shots.enemy_fire(position + Vector3(0, 0, -2), field.player.position + miss, 1.7)
-		return
-	elif _age < ENTER + stay:
-		solid = true
-		var t := (_age - ENTER)
-		var drift := Vector3(sin(t * 0.9 + _phase) - sin(_phase), (cos(t * 1.3 + _phase) - cos(_phase)) * 0.6, 0) * (1.0 if stealable else 1.8)
-		position = position.lerp(home + drift, 1 - exp(-6 * delta))
-		visual.rotation.z = lerpf(visual.rotation.z, cos(t * 0.9 + _phase) * -0.25, 1 - exp(-5 * delta))
-	else: # se marcha hacia arriba y adelante
-		position += Vector3(signf(home.x) * 14, 16, -30) * delta * minf(_age - ENTER - stay, 2.0)
-		if position.y > 45:
-			gone = true
-	_look(delta)
+	if _age > stay and state != State.LEAVE:
+		_do(State.LEAVE)
+	var at := p.local(position)
+	var want := vel
+	match state:
+		State.COME:
+			# Lejos viene deprisa; cerca frena, para que de tiempo a apuntarle.
+			var near := position.distance_to(p.position) < 95
+			want = (p.world(lane) - position).normalized() * ((4.0 if stealable else 9.0) if near else 50.0)
+			if at.z > 2:
+				if at.length() < 25: # se nota pasar
+					Sfx.play("esquiva", -12, 0.7)
+					Gamepad.rumble(0.2, 0.15, 0.12)
+				_do(State.CHASE)
+		State.CHASE:
+			var to := p.world(lane * 1.2 + Vector3(0, 0, 24)) - position
+			want = (p.velocity + to * 1.2).limit_length(62)
+			if to.length() > 40:
+				_timer = minf(_timer, CHASE_TIME * 0.5)
+			if kind == Kind.HUNTER and not _hunted and at.z > 0 and at.length() < 35:
+				_start_hunt()
+				return
+			if at.z < -8: # el jugador se ha girado hacia ella: le planta cara
+				_do(State.COME)
+			elif _timer > CHASE_TIME:
+				_do(State.OVERTAKE)
+		State.OVERTAKE:
+			# Las robables adelantan despacio: es otra ocasion de engancharlas.
+			var to := p.world(lane * 1.3 + Vector3(0, 0, -85)) - position
+			want = p.velocity + to.limit_length(14.0 if stealable and at.z < -5 else 26.0)
+			if at.z < -65 or _timer > 8:
+				_do(State.COME)
+		State.LEAVE:
+			want = (position - p.position).normalized() * 75 + _up * 20
+			if at.length() > Field.FORGET:
+				gone = true
+	want += _avoid() * 22
+	var before := _dir
+	_dir = _toward(_dir, want, TURN * delta)
+	_speed = lerpf(_speed, want.length(), 1 - exp(-3 * delta))
+	vel = _dir * _speed
+	position += vel * delta
+	_up = _up.lerp(p.basis.y, 1 - exp(-3 * delta))
+	basis = Fx.facing(_dir, _up)
+	# Se inclina hacia donde gira.
+	var bank := clampf((_dir - before).dot(basis.x) / maxf(delta, 0.001) * 0.5, -1, 1)
+	visual.rotation.z = lerpf(visual.rotation.z, -bank, 1 - exp(-5 * delta))
 	_shoot(delta)
+
+
+func _do(next: State) -> void:
+	state = next
+	_timer = 0
+
+
+## `from` girado hacia `to`, como mucho `angle` radianes.
+static func _toward(from: Vector3, to: Vector3, angle: float) -> Vector3:
+	if to.length_squared() < 0.01:
+		return from
+	to = to.normalized()
+	var left := from.angle_to(to)
+	if left <= angle:
+		return to
+	var axis := from.cross(to)
+	if axis.length_squared() < 0.0001: # justo detras: da igual por que lado
+		axis = from.cross(Vector3(from.y, from.z, -from.x))
+	return from.rotated(axis.normalized(), angle).normalized()
+
+
+# Se aparta de las rocas y de las demas naves.
+func _avoid() -> Vector3:
+	var push := Vector3.ZERO
+	for t in field.things:
+		if t == self or t.gone:
+			continue
+		var d := position - t.position
+		var reach := radius + t.radius + 9
+		if d.length_squared() < reach * reach:
+			var far := maxf(d.length(), 0.1)
+			push += d / far * (1 - far / reach) * 2
+	return push
+
+
+func _start_hunt() -> void:
+	state = State.HUNT
+	hunting = true
+	solid = false
+	_timer = 0
+	_spot = field.player.local(position)
 
 
 # La cazadora vuela pegada a la espalda y enciende el rayo. Una esquiva a tiempo la deja sin presa: se pasa de largo
 # y queda delante, a tiro.
 func _tick_hunt(delta: float) -> void:
 	var p := field.player
-	var spot := p.position + Vector3(_side * 5.2, -2.6 if p.position.y > -2 else 3.4, 4.0)
-	position = position.lerp(spot, 1 - exp(-(2.2 if _age < ENTER else 5.0) * delta))
-	visual.rotation = Vector3(0, PI + _side * 0.35, sin(_age * 3) * 0.12)
-	if _age < ENTER or not p.alive() or p.jumping():
+	_spot = _spot.lerp(Vector3(_side * 5.2, -2.6, 4), 1 - exp(-(2.2 if _timer < SETTLE else 5.0) * delta))
+	position = p.world(_spot)
+	vel = p.velocity
+	_up = p.basis.y
+	_dir = _toward(_dir, -p.basis.z, 5 * delta)
+	basis = Fx.facing(_dir, _up)
+	visual.rotation = Vector3(0, _side * -0.35, sin(_age * 3) * 0.12)
+	if _timer < SETTLE or not p.alive() or p.jumping():
 		_ray.visible = false
 		return
 	_hunt += delta
-	var beaming := _hunt > HUNT_WARN
-	if beaming and p.rolling():
+	var beam := _hunt > HUNT_WARN
+	if beam and p.rolling():
 		Sfx.play("golpe", -6, 1.4)
 		field.game.say("¡Escapaste!", Color("39e6ff"))
 		_overshoot()
-	elif beaming:
+	elif beam:
 		if not _ray.visible:
 			Sfx.play("rayo", -3)
-		_ray.aim(position + Vector3(0, 0, -1.5), p.position, 2.6)
+		_ray.aim(position + _dir * 1.5, p.position, 2.6)
 		p.pull(HUNT_PULL * delta)
 		if _hunt > HUNT_WARN + HUNT_BEAM:
 			_hunt = 0
@@ -150,9 +233,13 @@ func _tick_hunt(delta: float) -> void:
 
 func _overshoot() -> void:
 	hunting = false
+	_hunted = true
+	solid = true
 	_ray.visible = false
-	_from = position
-	_age = 0.0
+	visual.rotation = Vector3.ZERO
+	stay = _age + 15
+	_speed = 60
+	_do(State.OVERTAKE)
 
 
 ## Para el aviso del Hud: 0 si aun no hay rayo, 1 si esta encendido.
@@ -160,15 +247,15 @@ func beaming() -> bool:
 	return hunting and _ray.visible
 
 
-func _look(delta: float) -> void:
-	var to := field.player.position - position
-	var yaw := clampf(atan2(to.x, to.z), -0.6, 0.6)
-	visual.rotation.y = lerp_angle(visual.rotation.y, yaw, 1 - exp(-4 * delta))
+## A punto de disparar.
+func charging() -> bool:
+	return _charge.visible
 
 
 func _shoot(delta: float) -> void:
 	var d: Dictionary = DATA[kind]
-	var active := _age > ENTER and _age < ENTER + stay and position.z < -11 and position.z > -75 and field.player.alive()
+	var to := field.player.position - position
+	var active := state in [State.COME, State.CHASE] and field.player.alive() and to.length() > 13 and to.length() < 85 and _dir.angle_to(to) < 0.6
 	if not active:
 		_charge.visible = false
 		return
@@ -180,8 +267,10 @@ func _shoot(delta: float) -> void:
 	if _left <= 0:
 		_left = d.burst
 	_left -= 1
-	_next_shot = 0.22 if _left > 0 else d.every * randf_range(0.8, 1.25)
-	field.shots.enemy_fire(_charge.global_position, field.player.position)
+	_next_shot = 0.22 if _left > 0 else d.every * randf_range(0.8, 1.25) * (1.4 if state == State.CHASE else 1.0)
+	# Por la espalda tira peor: avisa de que hay que girarse, sin castigar a quien aun no la ha visto.
+	var miss := basis * Vector3(randf_range(-4, 4), randf_range(-4, 4), 0) if state == State.CHASE else Vector3.ZERO
+	field.shots.enemy_fire(_charge.global_position, field.player.position + miss)
 
 
 func _die(source: String) -> void:
