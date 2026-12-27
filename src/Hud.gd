@@ -20,6 +20,7 @@ var _text := ""
 var _text_color := Color.WHITE
 var _text_age := 9.0
 var _lock := 0.0
+var _aim := 0.0 # de 0 a 1: la mira se cierra sobre el blanco
 var _shown_score := 0.0
 
 
@@ -37,6 +38,7 @@ func tick(real: float) -> void:
 	_time += real
 	_text_age += real
 	_lock = minf(_lock + real * 6, 1.0) if game.hook.target else 0.0
+	_aim = move_toward(_aim, 1.0 if game.field.shots.aimed else 0.0, real * 9)
 	_shown_score = lerpf(_shown_score, game.score, 1 - exp(-10 * real))
 	queue_redraw()
 
@@ -117,11 +119,18 @@ func _draw_reticle() -> void:
 	var at := game.camera.unproject_position(game.player.reticle)
 	var near := game.camera.unproject_position(game.player.position.lerp(game.player.reticle, 0.45))
 	draw_arc(near, 13, 0, TAU, 20, Color(1, 1, 1, 0.45), 3, true)
+	# Con una nave a tiro cambia de color y tambien de forma: se cierra, gira y saca cuatro puntas.
+	var color := Color.WHITE.lerp(Shots.AIM_COLOR, _aim)
+	var r := lerpf(34, 27, _aim)
 	for i in 4:
-		var a := i * PI / 2 + PI / 4
-		draw_arc(at, 34, a - 0.5, a + 0.5, 10, INK, 10, true)
-		draw_arc(at, 34, a - 0.5, a + 0.5, 10, Color.WHITE, 5, true)
-	draw_circle(at, 5, Color.WHITE)
+		var a := i * PI / 2 + PI / 4 * (1 + _aim)
+		draw_arc(at, r, a - 0.5, a + 0.5, 10, INK, 10 + 2 * _aim, true)
+		draw_arc(at, r, a - 0.5, a + 0.5, 10, color, 5 + 2 * _aim, true)
+		if _aim > 0:
+			var d := Vector2.from_angle(a)
+			draw_line(at + d * r, at + d * (r + 20 * _aim), INK, 11, true)
+			draw_line(at + d * r, at + d * (r + 17 * _aim), color, 6, true)
+	draw_circle(at, 5 + 2 * _aim, color)
 
 
 # Esquinas alrededor de lo que se puede robar: es lo que dice "esta si".

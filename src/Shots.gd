@@ -3,19 +3,27 @@ extends Node3D
 ## Disparos de los dos bandos. Los del enemigo tienen un color reservado y se dibujan por encima de los efectos.
 
 const ENEMY_COLOR := Color("ff2f8f")
+const AIM_COLOR := Color("ff9a3c") # la mira y la nave apuntada, cuando un disparo le daria
 const ENEMY_SPEED := 40.0 # respecto al jugador: tambien le alcanzan por la espalda
 const PLAYER_SPEED := 150.0
 const RANGE := 72.0 # mas lejos no se llega: las naves se tienen que ver antes de caer
 const ASSIST := 1.4 # cuanto se perdona al apuntar, en unidades alrededor del blanco
 const LEAD_ANGLE := 0.1 # a menos de este angulo de la mira, el disparo sale hacia donde estara el blanco
 
+const AIM_KEEP := 0.12 # lo que aguanta la marca al perder el blanco, para que no parpadee
+const AIM_SOUND_WAIT := 0.3 # entre dos avisos: al barrer una formacion no debe ametrallar
+
 var field: Field
+var aimed: Thing # la nave a la que daria un disparo ahora mismo, o null
 
 var _mine: Array[Dictionary] = []
 var _theirs: Array[Dictionary] = []
 var _pool := {true: [], false: []}
 var _mesh := {}
 var _clearing := false
+var _aim_left := 0.0
+var _aim_quiet := 0.0
+var _aim_time := 0.0
 
 
 func _init() -> void:
@@ -71,8 +79,17 @@ func player_fire(from: Vector3, toward: Vector3, damage: float) -> void:
 
 # Todos se mueven: quien pone la mira encima de una nave espera darle, sin calcular la ventaja.
 func _lead(from: Vector3, dir: Vector3) -> Vector3:
+	var t := _nearest(from, dir)
+	if not t:
+		return dir
+	var to := t.position - from
+	return (to + (t.vel - field.player.velocity) * to.length() / PLAYER_SPEED).normalized()
+
+
+# La nave a tiro mas cercana a la direccion `dir`, o null.
+func _nearest(from: Vector3, dir: Vector3) -> Thing:
 	var best := LEAD_ANGLE
-	var found := dir
+	var found: Thing = null
 	for t in field.things:
 		if not t.is_enemy or t.gone:
 			continue
@@ -80,8 +97,48 @@ func _lead(from: Vector3, dir: Vector3) -> Vector3:
 		var a := dir.angle_to(to)
 		if a < best and to.length() < RANGE:
 			best = a
-			found = (to + (t.vel - field.player.velocity) * to.length() / PLAYER_SPEED).normalized()
+			found = t
 	return found
+
+
+## Marca la nave que tiene la mira encima. Usa las mismas cuentas que los disparos: si se enciende, el tiro sale hacia ella.
+func mark(delta: float) -> void:
+	_aim_left -= delta
+	_aim_quiet -= delta
+	_aim_time += delta
+	Thing.pulse_aim(_aim_time)
+	var p := field.player
+	var found: Thing = null
+	if p.alive() and not p.jumping():
+		found = _in_sight(p.world(Vector3(0, -0.1, -1.6)), p.reticle)
+		if found:
+			_aim_left = AIM_KEEP
+		elif aimed and not aimed.gone and _aim_left > 0 and _can_harm(aimed):
+			found = aimed
+	if found == aimed:
+		return
+	if aimed:
+		aimed.aimed = false
+	aimed = found
+	if aimed:
+		aimed.aimed = true
+		if _aim_quiet <= 0:
+			_aim_quiet = AIM_SOUND_WAIT
+			Sfx.play("apuntado", -11)
+			Gamepad.rumble(0.2, 0, 0.05)
+
+
+func _in_sight(from: Vector3, toward: Vector3) -> Thing:
+	var dir := (toward - from).normalized()
+	var t := _nearest(from, dir)
+	# Un jefe es tan grande que se le da sin apuntar a su centro; y una roca por medio para el disparo.
+	var first := _first_hit(from, t.position - from if t else dir * RANGE)
+	return first if first and first.is_enemy and field.in_front(first, 3, INF) and _can_harm(first) else null
+
+
+# A un jefe apagado no se le dispara: se le engancha.
+func _can_harm(t: Thing) -> bool:
+	return not (t is Boss and t.stunned > 0)
 
 
 ## Sale hacia `toward` contando con el vuelo del jugador: si no gira, le da.
@@ -100,6 +157,9 @@ func clear_soon() -> void:
 
 func clear() -> void:
 	_clearing = false
+	if aimed:
+		aimed.aimed = false
+		aimed = null
 	while _mine:
 		_drop(true, _mine, 0)
 	while _theirs:
