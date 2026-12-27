@@ -43,3 +43,7 @@ Sustituye al vuelo guiado del plan y a lo de «llega por detrás» de la primera
 **26 de diciembre de 2026, PS4**
 
 - No se venderá en PlayStation. El `.pkg` es solo para la consola del usuario, con GoldHEN.
+
+**26 de diciembre de 2026, mira**
+
+- Cuando un disparo le daría a una nave, la nave se tiñe de naranja, la mira se cierra en naranja y suena un aviso doble. El celeste sigue siendo solo para lo que se puede robar.

@@ -37,6 +37,7 @@ func tick(delta: float) -> void:
 	_fill_rocks(delta, false)
 	_tick_queue(delta)
 	_crash()
+	shots.mark(delta) # antes de retirar nada: suelta la marca de lo destruido
 	_sweep()
 
 
@@ -56,13 +57,13 @@ func _sweep() -> void:
 
 
 func clear() -> void:
+	shots.clear()
 	for t in things:
 		t.queue_free()
 	things.clear()
 	_belt = 0
 	_filled = false
 	_queue.clear()
-	shots.clear()
 
 
 func _crash() -> void:
